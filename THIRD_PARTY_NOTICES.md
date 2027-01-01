@@ -1,6 +1,6 @@
-# reuse notes
+# Reuse notes
 
-the site layout, interaction code and contribution graphic are original work for this portfolio. no nous or hermes logo, proprietary font, live-site code or hero artwork is redistributed.
+The Hermes Agent mark identifies the upstream project and is used with permission. This is Mohamad Kanso’s independent contribution archive. The layout and contribution diagram are original work.
 
 ## hermes agent code excerpts
 

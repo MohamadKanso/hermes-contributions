@@ -1,8 +1,5 @@
-import "@fontsource/barlow-condensed/latin-300.css";
-import "@fontsource/barlow-condensed/latin-400.css";
-import "@fontsource/barlow-condensed/latin-500.css";
-import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./style.css";
+import diagram from "./contributions.svg?raw";
 import {
   escapeHtml as e,
   filterRecords,
@@ -10,61 +7,90 @@ import {
   diffHtml,
 } from "./lib.js";
 
+const $ = (s) => document.querySelector(s);
 const arrow =
-  '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.2"/></svg>';
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
 const outArrow =
-  '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12" stroke="currentColor" stroke-width="1.2"/></svg>';
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg>';
 const ext = (url, label, cls = "text-link") =>
   `<a class="${cls}" href="${e(url)}" target="_blank" rel="noopener noreferrer">${label}${outArrow}</a>`;
-const ghPR = (n) => `https://github.com/NousResearch/hermes-agent/pull/${n}`;
-const hermesSite = "https://hermes-agent.nousresearch.com/";
 const hermesRepo = "https://github.com/NousResearch/hermes-agent";
-const nousLogo = "https://avatars.githubusercontent.com/u/134168893?v=4";
-// github api snapshot, 17 october 2026: 254,565 stars, 55,331 forks, 977 subscribers.
-const publicScale = [
-  {
-    value: "254k+",
-    label: "github stars",
-    url: hermesRepo,
-    note: "official repo snapshot",
-  },
-  {
-    value: "55k+",
-    label: "github forks",
-    url: hermesRepo,
-    note: "official repo snapshot",
-  },
-  {
-    value: "977",
-    label: "github subscribers",
-    url: hermesRepo,
-    note: "official repo snapshot",
-  },
-];
+const ghPR = (n) => hermesRepo + "/pull/" + n;
+const home = "https://mohamadkanso.github.io/";
 const outcomeLabel = (p) =>
   p.landed
-    ? p.landed.kind === "authored"
-      ? "code landed"
-      : "co-author credit"
+    ? p.landed.direct
+      ? "Merged directly"
+      : p.landed.kind === "authored"
+        ? "Authored"
+        : "Co-authored"
     : p.status;
-const state = { tab: "prs", status: "all", query: "", page: 1, feature: 0 };
-const pageSize = 9;
-let data;
-let lastFocus;
-let toastTimer;
+const state = {
+  tab: "commits",
+  status: "landed",
+  query: "",
+  page: 1,
+  feature: 0,
+};
+const pageSize = 8;
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 let motion = !reduced.matches;
-
+let data, lastFocus, toastTimer;
+const cases = [
+  [
+    118406,
+    "Agent memory",
+    "Protecting conversation history",
+    "When a model declined to summarise a conversation, Hermes could save the refusal in place of the original messages.",
+    "The compressor now detects a refusal and keeps the conversation intact so the agent can retry.",
+  ],
+  [
+    131651,
+    "User instructions",
+    "Preserving instructions mid-task",
+    "A user could redirect an agent near the end of a task and lose that instruction if a background event arrived at the same time.",
+    "The gateway now delivers the instruction first and returns the waiting event to the front of the queue.",
+  ],
+  [
+    121722,
+    "Permissions",
+    "Keeping access rules separate",
+    "A gateway running several profiles could read command permissions from the wrong profile.",
+    "Each command now uses the policy for the profile handling the message. Missing settings prevent the command from running.",
+  ],
+  [
+    112833,
+    "Model responses",
+    "Recovering an empty model response",
+    "On some providers, a model could finish with an empty reply and expose its internal reasoning to the user.",
+    "The response handler distinguishes providers that deliberately return answers in that field. Other providers use the empty-response recovery path.",
+  ],
+  [
+    110933,
+    "Updates",
+    "Preserving custom skills",
+    "Updating Hermes could remove skills a user had added alongside the bundled ones.",
+    "The updater tracks which skill folders ship with Hermes and keeps user additions when refreshing the distribution.",
+  ],
+  [
+    119085,
+    "Desktop sessions",
+    "Finding sessions across gateways",
+    "With several local and remote connections, the desktop sidebar could show sessions from just one gateway.",
+    "The sidebar gathers sessions across connections and keeps each one associated with the correct local or remote gateway.",
+  ],
+];
 async function init() {
-  const response = await fetch(
-    `${import.meta.env.BASE_URL}data/contributions.json`,
+  const res = await fetch(
+    `${import.meta.env.BASE_URL}data/contributions.json?v=20270101`,
   );
-  if (!response.ok) throw new Error("evidence index unavailable");
-  data = await response.json();
+  if (!res.ok) throw new Error("Contribution index unavailable");
+  data = await res.json();
   renderPage();
   wireEvents();
   renderFeature();
   renderArchive();
+  wireDiagram();
   setMotion(motion);
   openHash();
   if (location.hash && !location.hash.startsWith("#pr-"))
@@ -72,127 +98,163 @@ async function init() {
       document.getElementById(location.hash.slice(1))?.scrollIntoView(),
     );
 }
-
-function graph() {
-  const n = data.integrations.length;
-  const step = n > 1 ? Math.min(26, 338 / (n - 1)) : 0;
-  const labelEvery = Math.ceil(26 / step / 1.2) || 3;
-  const paths = data.integrations
-    .map((r, i) => {
-      const y = 120 + i * step;
-      const x = 72 + Math.cos(i * 0.48) * 43;
-      const lines = Array.from({ length: 5 }, (_, k) => {
-        const o = k * 2.8;
-        return `<path d="M${x} ${y + o} C${235 + o} ${y + o}, ${246 + o} ${240 - o}, 330 ${255 - o} S${508 + o} ${224 - o}, 565 ${39 + o}"/>`;
-      }).join("");
-      return `<g class="map-thread" data-map-thread="${r.original}">${lines}<a href="#pr-${r.original}" aria-label="${e(r.title)}: view contribution"><circle class="map-hit" cx="${x}" cy="${y}" r="12"/><circle class="map-node" cx="${x}" cy="${y}" r="3"/>${i % Math.max(3, labelEvery) === 0 ? `<text x="${x - 12}" y="${y + 3}" text-anchor="end">${r.original}</text>` : ""}</a></g>`;
-    })
-    .join("");
-  return `<svg class="contribution-map" viewBox="0 0 650 535" role="group" aria-label="${n} contribution paths into hermes main">
-    <g class="map-guides"><path d="M22 505H621M330 70V483M565 20V505"/><path d="M324 70h12M324 483h12M559 505h12"/></g>
-    <g class="map-streams">${paths}</g><circle cx="565" cy="39" r="4" fill="currentColor"/>
-    <text class="map-end" x="582" y="43">main</text><text x="338" y="397">${n} paths</text><text x="338" y="413">into hermes</text>
-    <text x="23" y="524">original patches</text><text x="622" y="524" text-anchor="end">merged changes</text>
-  </svg>`;
-}
-
 function renderPage() {
-  const m = data.metrics;
-  const mergedWith = (role) =>
-    new Set(
-      data.commits
-        .filter((c) => c.role === role)
-        .flatMap((c) => c.mergedThrough),
-    );
-  const authoredVia = mergedWith("author on main");
-  const coOnly = [...mergedWith("co-author on main")].filter(
-    (n) => !authoredVia.has(n),
-  ).length;
-  document.querySelector("#app").innerHTML = `
-  <section class="hero blue" id="top">
-    <div class="hero-frame">
-      <header class="header"><a class="wordmark" href="#top" aria-label="mohamad kanso home"><span class="mark" aria-hidden="true">m/k</span> mohamad kanso</a><nav aria-label="main navigation"><a href="#work">work</a><a href="#credits">credits</a><a href="#archive">archive</a>${ext("https://github.com/MohamadKanso", "github", "nav-github")}</nav></header>
-      <div class="hero-content"><div class="hero-copy"><a class="hero-project" href="${hermesSite}" target="_blank" rel="noopener noreferrer" aria-label="visit Hermes Agent by Nous Research"><img class="hero-project-logo" src="${nousLogo}" alt="" width="38" height="38" decoding="async"><span class="hero-project-copy"><strong>hermes agent</strong><small>by nous research · open source</small></span>${outArrow}</a><p class="overline"><span class="status-dot"></span> independent open-source contributor</p><h1>real contributions.<br><strong>landed upstream.</strong></h1><p class="hero-intro">i contribute to hermes agent, the open-source agent from nous research. here’s the work and the path into main.</p><a class="button hero-cta" href="#work">explore the work ${arrow}</a><a class="project-link" href="${hermesRepo}" target="_blank" rel="noopener noreferrer">hermes agent / nous research ${outArrow}</a></div>
-      <div class="map-wrap">${graph()}<div class="map-caption"><span id="map-caption">each point opens a real contribution</span><button id="motion-toggle" aria-pressed="true">motion on</button></div><aside class="project-scale" aria-label="public Hermes Agent scale"><div class="project-scale-heading"><span>hermes agent / public scale</span><a href="${hermesSite}" target="_blank" rel="noopener noreferrer">official site ${outArrow}</a></div><div class="project-scale-grid">${publicScale.map((item) => `<a class="project-metric" href="${e(item.url)}" target="_blank" rel="noopener noreferrer" title="${e(item.note)}"><strong>${e(item.value)}</strong><span>${e(item.label)}</span></a>`).join("")}</div><p class="project-scale-note"><span class="status-dot"></span>hermes user count isn’t publicly disclosed · figures are a dated public snapshot</p></aside></div></div>
-      <div class="hero-stats"><a href="#method"><strong>${m.landed.toString().padStart(2, "0")}</strong><span>landed contributions<small>${m.directMerges} merged directly · #119085</small></span></a><a href="#archive" data-jump="commits"><strong>${m.authoredMain + m.coauthoredMain}</strong><span>credited commits on main<small>${m.authoredMain} authored + ${m.coauthoredMain} co-authored</small></span></a><a href="#archive" data-jump="prs"><strong>${m.prs}</strong><span>pull requests opened<small>the full record, not just the wins</small></span></a></div>
-    </div><div class="hero-foot"><span>field notes / 13 september – 17 october 2026</span><span>snapshot checked ${displayDate(data.checkedAt)}</span></div>
-  </section>
-  <section class="section work" id="work"><div class="section-rule"><span>01 / selected work</span><span>code, context, outcome</span></div><div class="section-heading"><h2>the work,<br><em>in context.</em></h2><p>small changes at the boundaries where agents lose context, switch sessions, route models or fail to recover.</p></div>
-    <div class="feature-layout"><div class="feature-menu" role="tablist" aria-label="selected contributions">${data.features.map((f, i) => `<button role="tab" id="feature-tab-${i}" aria-selected="${i === 0}" aria-controls="feature-panel" tabindex="${i === 0 ? 0 : -1}" data-feature="${i}"><span class="feature-index">0${i + 1}</span><span>${e(descriptionsFor(f.id).title)}</span>${arrow}</button>`).join("")}</div><div id="feature-panel" role="tabpanel" aria-labelledby="feature-tab-0" tabindex="0"></div></div>
-  </section>
-  <section class="credits blue" id="credits"><div class="section-rule"><span>02 / the paper trail</span><span>in the maintainers’ own words</span></div>
-    <div class="credit-main"><div><p class="overline">${e(data.quotes[0].label)}</p><blockquote>“${e(data.quotes[0].quote)}”</blockquote>${ext(data.quotes[0].url, "read the original comment", "button")}</div><div class="credit-margin"><span class="credit-cross" aria-hidden="true">+</span><p>@teknium1<br>nous research co-founder<br>hermes maintainer<br>${ext("https://www.delphiintelligence.io/research/ama-1-transcript-with-nous-research-co-founder-and-post-training-lead-teknium1", "role source")}</p><p>on the scheduler drift fix<br>18 september 2026</p><p class="credit-note">an excerpt, not a separate endorsement. the link opens the full conversation.</p></div></div>
-    <div class="credit-grid">${data.quotes
-      .slice(1)
-      .map(
-        (q) =>
-          `<article><p class="overline">${e(q.label)}</p><blockquote>“${e(q.quote)}”</blockquote><p class="credit-by">@${e(q.by)}<br><span>${e(q.context)}</span></p>${ext(q.url, "view source")}</article>`,
-      )
-      .join("")}</div>
-    <details class="credit-ledger"><summary>show all ${data.cofounderTrail.length} co-founder integration references ${arrow}</summary><p class="credit-ledger-intro">these are direct excerpts from @teknium1’s merged pull request descriptions. each row links the original proposal, the merged integration and the credited main commit. the archive still includes all ${m.tekniumMentions} explicit @teknium1 references, including discussion and coordination.</p><ol>${data.cofounderTrail
+  const m = data.metrics,
+    total = m.authoredMain + m.coauthoredMain;
+  $("#app").innerHTML = `
+ <header id="top" class="frame">
+  <a class="mark" href="${home}" aria-label="Mohamad Kanso portfolio"><svg width="49" height="25" viewBox="0 0 49 25" aria-hidden="true"><path fill="currentColor" d="M0 23 5 2h4.3l4.2 13.1L24 2h4.4l-5 21h-4.5L22 10 12 22 7.7 9 4.4 23zm25.5 0 5-21h4.2l-2.1 8.7L43.5 2H49L36.8 12.2l8.4 10.8h-5.6l-8-10.2L29.7 23z"/></svg></a>
+  <nav aria-label="Main navigation"><a href="#work">Selected work</a><a href="#archive" data-jump="commits" data-filter="landed">Archive</a><a href="#credits">Credits</a><a href="#method">Method</a></nav>
+  <div class="ends"><a class="portfolio" href="${home}">Portfolio ${outArrow}</a>${ext(hermesRepo, "GitHub", "button")}</div>
+ </header>
+ <div class="frame">
+ <section class="hero" aria-labelledby="name">
+  <p class="eyebrow">Mohamad Kanso <span>/</span> Open-source contributions</p>
+  <h1 id="name"><img src="${import.meta.env.BASE_URL}hermes.svg" width="56" height="56" alt="">Hermes Agent</h1>
+  <div class="flow rule">
+   <div class="diagram">${diagram}</div>
+   <a class="total" href="#archive" data-jump="commits" data-filter="landed"><strong>${total}</strong><span>commits on main</span></a>
+  </div>
+  <div class="key rule">
+   <button class="key-author" data-scope="author"><i></i>${m.authoredMain} authored</button><button data-scope="coauthor"><i></i>${m.coauthoredMain} co-authored</button>
+   <span id="map-caption">${m.landed} proposals</span>
+   <button id="motion-toggle"></button>
+  </div>
+  <div class="intro">
+   <p>Contributed fixes to how Nous Research’s AI agent remembers conversations, handles interruptions and manages access across profiles.</p>
+   <div class="actions"><a class="button" href="#work">Explore fixes <span aria-hidden="true">↓</span></a><a class="button subtle" href="#archive" data-jump="prs" data-filter="landed">View ${m.landed} proposals</a></div>
+  </div>
+ </section>
+ <section id="work" class="block">
+  <div class="section-top"><h2>Selected work</h2>${ext(hermesRepo + "/pulls?q=is%3Apr+author%3AMohamadKanso", "All pull requests")}</div>
+  <div class="work-grid rule">
+   <div class="topics" role="tablist" aria-label="Selected contributions">${cases.map(([id, label], i) => `<button id="feature-tab-${i}" data-feature="${i}" role="tab" aria-controls="feature-panel" aria-selected="${i === 0}">${label}${arrow}</button>`).join("")}</div>
+   <div id="feature-panel" role="tabpanel"></div>
+  </div>
+ </section>
+ <section class="block archive" id="archive">
+  <div class="section-top"><h2>Contribution archive</h2><a class="text-link" download="hermes-contributions.json" href="${import.meta.env.BASE_URL}data/contributions.json?v=20270101">Download JSON <span aria-hidden="true">↓</span></a></div>
+  <div class="archive-tabs rule" role="tablist" aria-label="Archive type">
+   ${[
+     ["commits", "Commits"],
+     ["prs", "Pull requests"],
+     ["issues", "Issues"],
+     ["mentions", "Mentions"],
+   ]
+     .map(
+       ([id, label]) =>
+         `<button role="tab" id="archive-tab-${id}" data-tab="${id}" aria-selected="${id === state.tab}" aria-controls="archive-panel">${label}</button>`,
+     )
+     .join("")}
+  </div>
+  <div class="archive-controls"><label class="search-wrap"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="m12 12 5 5"/></svg><span class="sr-only">Search the archive</span><input id="search" type="search" placeholder="Search by topic or reference" autocomplete="off"></label><select id="status-filter" aria-label="Filter results"></select></div>
+  <p class="archive-explainer" id="archive-explainer"></p>
+  <div id="archive-panel" role="tabpanel" aria-labelledby="archive-tab-commits"><div id="archive-table"></div></div>
+  <div class="pagination"><p id="result-count" aria-live="polite"></p><div><button id="prev-page" aria-label="Previous archive page">${arrow}</button><span id="page-label"></span><button id="next-page" aria-label="Next archive page">${arrow}</button></div></div>
+ </section>
+ <section id="credits" class="block">
+  <div class="section-top"><h2>Maintainer credits</h2><a class="text-link" href="#archive" data-jump="mentions">All mentions ${arrow}</a></div>
+  <div class="quotes rule">${data.quotes
+    .slice(0, 3)
+    .map(
+      (q) =>
+        `<article><span>${e(q.label)}</span><blockquote>“${e(q.quote)}”</blockquote>${ext(q.url, "@" + e(q.by) + " · #" + q.pr)}</article>`,
+    )
+    .join("")}</div>
+  <details class="credit-ledger"><summary>Read ${data.cofounderTrail.length} references from the co-founder</summary>
+    <ol>${[...data.cofounderTrail]
+      .reverse()
       .map(
         (item) =>
-          `<li><div class="credit-ledger-copy"><p class="overline">${e(item.label)} · ${e(item.kind)}</p><blockquote>“${e(item.quote)}”</blockquote><p>${e(item.note)}</p></div><div class="credit-ledger-links">${ext(item.originalUrl, `original #${item.original}`)}${ext(item.mergedUrl, `merged #${item.via}`)}${item.commitUrls.map((url, i) => ext(url, `commit ${i + 1}`)).join("")}${ext(item.sourceUrl, "source text")}</div></li>`,
+          `<li><div><strong>${e(item.label)}</strong><blockquote>“${e(item.quote)}”</blockquote></div><div>${ext(item.originalUrl, "Proposal #" + item.original)}${ext(item.sourceUrl, "Source #" + item.via)}</div></li>`,
       )
-      .join("")}</ol></details>
-    <div class="credit-bottom"><p>every credit has a source. shared work stays shared.</p><a href="#archive" data-jump="mentions" data-filter="teknium1">browse all ${m.tekniumMentions} @teknium1 references ${arrow}</a></div>
-  </section>
-  <section class="section process" id="approach"><div class="section-rule"><span>03 / what the work taught me</span><span>better through review</span></div><div class="process-grid"><h2>less code.<br><em>better boundaries.</em></h2><div class="principles"><article><span>01</span><div><h3>test the thing that must stay true.</h3><p>a session should not change mid-turn. a dead viewer should not keep a terminal alive. the best tests make those rules visible.</p>${ext(ghPR(113210), "session invariant tests")}</div></article><article><span>02</span><div><h3>use the seam that already exists.</h3><p>review pushed these fixes toward shared helpers and existing guards. the smaller final implementation often tells the clearest story.</p>${ext(ghPR(116346), "the provider routing redo")}</div></article><article><span>03</span><div><h3>follow the change, not just the pr.</h3><p>maintainers sometimes combine patches or carry the useful part into a new pr. this archive follows that chain and states exactly what landed.</p>${ext(ghPR(111344), "the skills-preservation chain")}</div></article></div></div></section>
-  <section class="section archive" id="archive"><div class="section-rule"><span>04 / the complete record</span><span>every outcome, linked</span></div><div class="section-heading archive-heading"><h2>nothing<br><em>left out.</em></h2><p>explore the patches, related issues, reachable commits and public mentions. open and superseded work stays visible too.</p></div>
-    <div class="archive-tabs" role="tablist" aria-label="archive type">${[
-      ["prs", "pull requests", m.prs],
-      ["commits", "commits", m.inspectedCommits],
-      ["issues", "related issues", m.issues],
-      ["mentions", "mentions", m.mentions],
-    ]
-      .map(
-        ([id, label, count]) =>
-          `<button role="tab" id="archive-tab-${id}" aria-selected="${id === "prs"}" aria-controls="archive-panel" tabindex="${id === "prs" ? 0 : -1}" data-tab="${id}">${label}<span>${count}</span></button>`,
-      )
-      .join("")}</div>
-    <div class="archive-controls"><label class="search-wrap"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor"/><path d="m12 12 5 5" stroke="currentColor"/></svg><span class="sr-only">search the archive</span><input id="search" type="search" placeholder="search a topic, pr or commit" autocomplete="off"></label><label class="filter-label">show <select id="status-filter" aria-label="filter archive status"></select></label></div>
-    <p class="archive-explainer" id="archive-explainer"></p><div id="archive-panel" role="tabpanel" aria-labelledby="archive-tab-prs"><div id="archive-table"></div></div>
-    <div class="pagination"><p id="result-count" aria-live="polite"></p><div><button id="prev-page" aria-label="previous archive page">${arrow}</button><span id="page-label"></span><button id="next-page" aria-label="next archive page">${arrow}</button></div></div>
-  </section>
-  <section class="section method" id="method"><div class="section-rule"><span>05 / how this is counted</span><span>no inflated numbers</span></div><div class="method-grid"><h2>proof,<br><em>not a claim.</em></h2><div><p class="method-lead">${m.landed} distinct contributions are connected to merged upstream prs with author or co-author credit.</p><p>${mergedWith("author on main").size} merged prs contain my authored commits. ${coOnly} more carry co-author credit. that is ${m.authoredMain} authored and ${m.coauthoredMain} co-authored commits on main. #119085 was merged directly under its own pr number. #113188 and #133729 carry parts of the same original proposal, so they count as one contribution. the work is collaborative, not a claim that i wrote each merged pr in full.</p><details><summary>what “landed” means here ${arrow}</summary><p>maintainers carried accepted work into merged upstream prs while preserving author or co-author credit. this page keeps the original proposals and their final integration paths side by side. some original prs are closed, a few are still open even though their work landed through another pr, and one was merged directly. the archive records each state.</p></details><details><summary>audit scope and limits ${arrow}</summary><p>checked ${m.scannedPRs} authored or mention-related prs, ${m.issues} related issues and ${m.inspectedCommits} distinct commit objects. ${m.prCommits} are reachable from the recorded pr histories, including ${m.authoredPrCommits} authored by me and ${m.prCommits - m.authoredPrCommits} upstream commits. ${m.authoredIssues} issues were filed by me; the issue list is related work, not an authorship claim.</p><p>the ${m.mentions} mention count is distinct public descriptions or comments by other accounts that explicitly tag me, including ${m.tekniumMentions} by teknium. mentions can be credit, coordination or criticism, not all praise. deleted content, overwritten branch history and unlinked private discussion are outside this audit.</p><p>no contributor ranking is claimed. this is a dated snapshot, not a live status dashboard.</p></details><details><summary>source, reuse and build notes ${arrow}</summary><p>the design takes cues from the ultramarine hermes landing page and the quieter nous research site. the implementation and contribution map are original. no official branding, proprietary fonts or artwork have been copied.</p><p>code excerpts are from the mit-licensed hermes repository. comments are short linked excerpts. this is an independent contributor’s portfolio, not an official nous research page.</p><p>${ext("https://github.com/MohamadKanso/hermes-contributions", "site source")} ${ext("https://hermes-agent.nousresearch.com/", "hermes reference")} ${ext("https://nousresearch.com/", "nous reference")}</p></details><a class="download-link" href="${import.meta.env.BASE_URL}data/contributions.json" download="hermes-contributions-2026-10-17.json">download the evidence index ${arrow}</a></div></div></section>
-  <footer class="footer blue"><div class="footer-main"><div><p class="overline">more useful agents. one contribution at a time.</p><a class="footer-name" href="https://github.com/MohamadKanso" target="_blank" rel="noopener noreferrer">mohamad kanso ${outArrow}</a></div><div class="footer-links">${ext("https://github.com/MohamadKanso", "github")}${ext("https://www.linkedin.com/in/mohamadkanso/", "linkedin")}<a href="#top">back to top ${arrow}</a></div></div><div class="footer-fine"><span>independent contributor / not affiliated with nous research</span><span>built for the work to speak for itself / 2026</span></div></footer>`;
-}
-function descriptionsFor(id) {
-  return data.prs.find((p) => p.number === id);
+      .join("")}</ol>
+  </details>
+  <details><summary>More review comments</summary><div class="quotes">${data.quotes
+    .slice(3)
+    .map(
+      (q) =>
+        `<article><span>${e(q.label)}</span><blockquote>“${e(q.quote)}”</blockquote>${ext(q.url, "@" + e(q.by) + " · #" + q.pr)}</article>`,
+    )
+    .join("")}</div></details>
+ </section>
+ <section class="block" id="method"><h2>How the count works</h2>
+  <div class="method rule"><article><h3>${total} commits</h3><p>Each commit on the main branch counts once. GitHub records Mohamad Kanso as author on ${m.authoredMain} commits and co-author on ${m.coauthoredMain}.</p></article>
+   <article><h3>${m.landed} proposals</h3><p>Maintainers merged <a href="#pr-119085">one proposal directly</a> and integrated work from ${m.landed - 1} others through separate pull requests. A proposal can lead to several commits.</p></article>
+   <article><h3>${m.prs} pull requests</h3><p>Of ${m.prs} submissions, ${m.openPRs} were open on ${displayDate(data.checkedAt)}. Two additional fixes <a href="${ghPR(126179)}">credited in a review</a> are excluded from the commit count.</p></article>
+  </div>
+ </section>
+ <footer><a class="mark" href="${home}" aria-label="Portfolio"><svg width="49" height="25" viewBox="0 0 49 25" aria-hidden="true"><path fill="currentColor" d="M0 23 5 2h4.3l4.2 13.1L24 2h4.4l-5 21h-4.5L22 10 12 22 7.7 9 4.4 23zm25.5 0 5-21h4.2l-2.1 8.7L43.5 2H49L36.8 12.2l8.4 10.8h-5.6l-8-10.2L29.7 23z"/></svg></a><span>Mohamad Kanso · Independent contributor</span><a href="#top">Back to top ↑</a></footer></div>`;
 }
 function renderFeature() {
-  const f = data.features[state.feature],
-    p = descriptionsFor(f.id),
-    l = f.integration;
-  document.querySelectorAll("[data-feature]").forEach((b, i) => {
-    b.setAttribute("aria-selected", String(i === state.feature));
-    b.tabIndex = i === state.feature ? 0 : -1;
+  const [id, topic, title, before, after] = cases[state.feature],
+    p = data.prs.find((p) => p.number === id),
+    f = data.features.find((v) => v.id === id),
+    l = p.landed;
+  document.querySelectorAll("[data-feature]").forEach((t, i) => {
+    t.setAttribute("aria-selected", String(i === state.feature));
+    t.tabIndex = i === state.feature ? 0 : -1;
   });
-  const panel = document.querySelector("#feature-panel");
-  panel.setAttribute("aria-labelledby", `feature-tab-${state.feature}`);
-  panel.innerHTML = `<div class="feature-meta"><span>${e(p.area)}</span><span class="status landed">${l.direct ? "merged directly" : l.kind === "authored" ? "authored code landed" : "co-author credit"}</span></div><h3>${e(f.headline)}</h3><div class="before-after"><div><span class="overline">the problem</span><p>${e(f.before)}</p></div><div><span class="overline">what changed</span><p>${e(f.after)}</p></div></div><div class="lineage">${p.issues.length ? `<a href="https://github.com/NousResearch/hermes-agent/issues/${p.issues[0]}" target="_blank" rel="noopener noreferrer"><small>reported issue</small>#${p.issues[0]}</a>` : "<span><small>reported issue</small>upstream report</span>"}${arrow}<a href="${p.url}" target="_blank" rel="noopener noreferrer"><small>my proposal</small>#${f.id}</a>${arrow}<a href="${l.url}" target="_blank" rel="noopener noreferrer"><small>merged change</small>#${l.via}</a></div><div class="code-panel"><div class="code-heading"><span>landed diff / ${e(f.snippet.path)}</span>${ext(f.snippet.url, "source")}</div><pre tabindex="0" aria-label="landed code excerpt"><code>${diffHtml(f.snippet.text)}</code></pre><p>excerpt from ${f.sha.slice(0, 7)} · ${l.kind === "authored" ? "authored commit" : "shared co-authored commit"}</p></div><div class="feature-note"><p>${e(l.note)}</p><button class="text-link" data-detail="${f.id}">full contribution record ${arrow}</button></div>`;
+  const target = $("#feature-panel");
+  target.setAttribute("aria-labelledby", "feature-tab-" + state.feature);
+  target.innerHTML = `<div class="entry-meta"><span>${l.direct ? "Merged directly" : l.kind === "authored" ? "Authored" : "Co-authored"}</span><span>${displayDate(l.date)}</span></div>
+ <h3>${title}</h3><p>${before}</p><p>${after}</p>
+ <div class="actions"><button data-detail="${id}" class="button">View record <span aria-hidden="true">↗</span></button>${ext(l.url, "Merged fix #" + l.via)}</div>
+ <details><summary>Code changes</summary><div class="lineage">${p.issues.length ? ext(hermesRepo + "/issues/" + p.issues[0], "Issue #" + p.issues[0]) : ""}${ext(p.url, "Proposal #" + id)}${ext(f.snippet.url, "Commit " + f.sha.slice(0, 7))}</div>
+ <div class="code-panel"><div class="code-heading">${e(f.snippet.path)}</div><pre tabindex="0" aria-label="Merged code excerpt"><code>${diffHtml(f.snippet.text)}</code></pre></div></details>`;
 }
+function wireDiagram() {
+  const hint = $("#map-caption"),
+    original = hint.textContent;
+  const svg = $(".diagram svg");
+  const transition = (el, active) => {
+    const path = svg.querySelector(
+      '[data-proposal="' + el.dataset.record + '"]',
+    );
+    path?.classList.toggle("highlight", active);
+    hint.textContent = active
+      ? "#" +
+        el.dataset.record +
+        " · " +
+        data.integrations.find((i) => i.original === +el.dataset.record).title
+      : original;
+  };
+  for (const a of svg.querySelectorAll("[data-record]")) {
+    a.addEventListener("pointerenter", () => transition(a, true));
+    a.addEventListener("pointerleave", () => transition(a, false));
+    a.addEventListener("focus", () => transition(a, true));
+    a.addEventListener("blur", () => transition(a, false));
+  }
+  for (const btn of document.querySelectorAll("[data-scope]"))
+    btn.onclick = () => {
+      changeTab("commits", btn.dataset.scope);
+      location.hash = "archive";
+    };
+}
+
 const filterOptions = {
   prs: [
-    ["all", "all outcomes"],
-    ["landed", "landed contribution"],
-    ["in review", "integration in review"],
-    ["open", "original pr open"],
-    ["closed", "closed, not landed"],
+    ["all", "All proposals"],
+    ["landed", "Credited on main"],
+
+    ["open", "Open proposals"],
+    ["closed", "Closed without credit"],
   ],
   commits: [
-    ["all", "all inspected commits"],
-    ["landed", "credited on main"],
-    ["pr", "pr history only"],
+    ["all", "All commit records"],
+    ["landed", "Credited on main"],
+    ["author", "Authored on main"],
+    ["coauthor", "Co-authored on main"],
+    ["pr", "Proposal history"],
   ],
   issues: [
-    ["all", "all related issues"],
+    ["all", "All related issues"],
     ["open", "open"],
     ["closed", "closed"],
   ],
   mentions: [
-    ["all", "all mentions"],
-    ["teknium1", "by teknium"],
+    ["all", "All mentions"],
+    ["teknium1", "By Teknium"],
   ],
 };
 function updateFilter() {
@@ -203,6 +265,12 @@ function updateFilter() {
 }
 function renderArchive() {
   const items = filterRecords(data, state.tab, state.query, state.status);
+  const recordFor = (sha) =>
+    data.integrations.find((entry) => entry.commits.includes(sha));
+  if (state.tab === "commits" && !["all", "pr"].includes(state.status))
+    items.sort((a, b) =>
+      recordFor(b.sha).date.localeCompare(recordFor(a.sha).date),
+    );
   const pages = Math.max(1, Math.ceil(items.length / pageSize));
   state.page = Math.min(state.page, pages);
   const slice = items.slice((state.page - 1) * pageSize, state.page * pageSize);
@@ -211,12 +279,16 @@ function renderArchive() {
   document
     .querySelector("#archive-panel")
     .setAttribute("aria-labelledby", `archive-tab-${state.tab}`);
-  document.querySelector("#archive-explainer").textContent = {
-    prs: "“landed” follows the accepted contribution into a maintainer pr. it does not mean the original pr was merged directly.",
-    commits: `${data.metrics.authoredMain + data.metrics.coauthoredMain} credited commits on main plus ${data.metrics.prCommits} distinct commits in the original pr histories. rebased or cherry-picked versions are separate objects, not extra fixes.`,
+  $("#archive-explainer").textContent = {
+    prs: "Open a proposal to see which changes reached the main branch and who received credit.",
+    commits:
+      state.status === "all" || state.status === "pr"
+        ? "The archive includes original patches and their final versions. Only credited commits on main count towards the total."
+        : "Select a commit to read its code on GitHub, or open the linked proposal to trace its history.",
     issues:
-      "related reports read during the audit. these were filed by the community, not by me. a closed issue is not automatically my fix.",
-    mentions: `${data.metrics.mentions} distinct places where another account tagged me. some are credit, some are coordination or criticism. open the source for the full context.`,
+      "Related community reports from the October 2026 review. Statuses reflect that review.",
+    mentions:
+      "An October 2026 snapshot of public mentions, including reviews, coordination and criticism.",
   }[state.tab];
   document.querySelectorAll("[data-tab]").forEach((b) => {
     b.setAttribute("aria-selected", String(b.dataset.tab === state.tab));
@@ -226,7 +298,7 @@ function renderArchive() {
     state.tab === "prs"
       ? ["ref", "contribution", "area", "outcome"]
       : state.tab === "commits"
-        ? ["commit", "change", "attribution", "record"]
+        ? ["Commit", "Change", "Attribution", "Proposal"]
         : state.tab === "issues"
           ? ["issue", "reported problem", "filed by", "state"]
           : ["source", "mention context", "by", "type"];
@@ -234,16 +306,29 @@ function renderArchive() {
     .map((item) => {
       if (state.tab === "prs")
         return `<tr><td class="ref">#${item.number}</td><td><button class="row-title" data-detail="${item.number}">${e(item.title)} ${outArrow}</button><small class="row-subtitle">${e(item.summary)}</small></td><td class="area-cell">${e(item.area)}</td><td><span class="status ${item.status.replaceAll(" ", "-")}">${e(outcomeLabel(item))}</span>${item.landed ? `<small class="row-subtitle">${item.landed.direct ? "merged directly" : `via #${item.landed.via}`}${item.state === "open" ? "<br>original pr open" : ""}</small>` : ""}</td></tr>`;
-      if (state.tab === "commits")
-        return `<tr><td class="ref">${item.sha.slice(0, 7)}</td><td>${ext(item.url, e(item.title), "row-title")}<small class="row-subtitle">${displayDate(item.date)} · ${item.files.length} files</small></td><td class="area-cell">${e(item.role)}</td><td><span class="status ${item.onMain ? "landed" : "open"}">${item.onMain ? "on main" : "pr history"}</span></td></tr>`;
+      if (state.tab === "commits") {
+        const source = recordFor(item.sha),
+          number = source?.original || item.prs[0];
+        const heading = source?.title || item.title;
+        const caption = source
+          ? source.commits.length > 1
+            ? item.title
+            : "Merged " +
+              displayDate(source.date) +
+              " · " +
+              (item.files?.length || 0) +
+              (item.files?.length === 1 ? " file" : " files")
+          : displayDate(item.date);
+        return `<tr><td class="ref">${ext(item.url, item.sha.slice(0, 7))}</td><td>${ext(item.url, e(heading), "row-title")}<small class="row-subtitle">${e(caption)}</small></td><td class="area-cell">${e(item.onMain ? (item.role === "author on main" ? "Authored" : "Co-authored") : "Proposal history")}</td><td>${number ? `<button class="text-link" data-detail="${number}">#${number} ${outArrow}</button>` : "—"}</td></tr>`;
+      }
       if (state.tab === "issues")
-        return `<tr><td class="ref">#${item.number}</td><td>${ext(item.url, e(item.title), "row-title")}<small class="row-subtitle">${item.prs.length ? "my related " + item.prs.map((n) => "#" + n).join(", ") : "related upstream discussion"}</small></td><td class="area-cell">${e(item.author)}</td><td><span class="status ${item.state}">${item.state}</span></td></tr>`;
+        return `<tr><td class="ref">#${item.number}</td><td>${ext(item.url, e(item.title), "row-title")}<small class="row-subtitle">${item.prs.length ? "Related " + item.prs.map((n) => "#" + n).join(", ") : "related upstream discussion"}</small></td><td class="area-cell">${e(item.author)}</td><td><span class="status ${item.state}">${item.state}</span></td></tr>`;
       return `<tr><td class="ref">#${item.number}</td><td>${ext(item.url, e(item.title), "row-title")}<small class="row-subtitle">${e(item.credit)}</small></td><td class="area-cell">@${e(item.by)}</td><td>${e(item.kind)}</td></tr>`;
     })
     .join("");
   document.querySelector("#archive-table").innerHTML = items.length
     ? `<div class="table-scroll"><table><caption class="sr-only">${state.tab} contribution archive</caption><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`
-    : `<div class="empty-state"><h3>nothing matches that search.</h3><p>try a topic like “vision”, a pr number, or clear the filters.</p><button id="clear-filters" class="button">clear filters ${arrow}</button></div>`;
+    : `<div class="empty-state"><h3>No matching records</h3><p>Try a topic, PR number or commit hash.</p><button id="clear-filters" class="button">clear filters ${arrow}</button></div>`;
   document.querySelector("#result-count").textContent = items.length
     ? `${(state.page - 1) * pageSize + 1}–${Math.min(state.page * pageSize, items.length)} of ${items.length} records`
     : "0 records";
@@ -266,13 +351,20 @@ function setMotion(value) {
   document.documentElement.dataset.motion = String(value);
   const b = document.querySelector("#motion-toggle");
   if (b) {
-    b.textContent = `motion ${value ? "on" : "off"}`;
+    const label = value ? "Pause animation" : "Play animation";
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    b.innerHTML = value
+      ? '<svg viewBox="0 0 20 20"><path d="M7 4v12m6-12v12" stroke-width="2"/></svg>'
+      : '<svg viewBox="0 0 20 20"><path d="M6 4l9 6-9 6z" fill="currentColor"/></svg>';
     b.setAttribute("aria-pressed", String(value));
   }
 }
 function showToast(text) {
   clearTimeout(toastTimer);
   const t = document.querySelector("#toast");
+  const dialog = document.querySelector("#detail-dialog");
+  (dialog.open ? dialog : document.body).append(t);
   t.textContent = text;
   t.classList.add("visible");
   toastTimer = setTimeout(() => t.classList.remove("visible"), 2400);
@@ -280,6 +372,8 @@ function showToast(text) {
 function openHash() {
   const match = location.hash.match(/^#pr-(\d+)$/);
   if (match) showDetail(+match[1]);
+  else if ($("#detail-dialog").open) $("#detail-dialog").close();
+  if (location.hash === "#approach") $("#method").scrollIntoView();
 }
 function showDetail(number) {
   const p = data.prs.find((p) => p.number === number);
@@ -287,12 +381,12 @@ function showDetail(number) {
   const dialog = document.querySelector("#detail-dialog");
   if (!dialog.open) lastFocus = document.activeElement;
   const role = p.landed
-    ? `<p class="detail-outcome">${e(p.landed.note)}</p>${ext(p.landed.url, p.landed.direct ? `merged directly as #${p.landed.via}` : `merged through #${p.landed.via}`, "button")}${p.landed.also.map((a) => ext(a.url, `earlier credit in #${a.number}`)).join("")}`
+    ? `<p class="detail-outcome">${e(p.landed.note)}</p>${ext(p.landed.url, p.landed.direct ? `Merged directly as #${p.landed.via}` : `Merged through #${p.landed.via}`, "button")}${p.landed.also.map((a) => ext(a.url, `earlier credit in #${a.number}`)).join("")}`
     : p.pending
       ? `<p class="detail-outcome">a maintainer has a related integration open at #${p.pending.number}. it has not been counted as landed.</p>${ext(p.pending.url, "view the integration", "button")}`
-      : `<p class="detail-outcome">${p.state === "open" ? "this proposal is still open. it is not counted as a landed contribution." : "this original pr is closed. no authored or co-authored main-branch commit was verified for it in this audit."}</p>${p.alternative ? ext(p.alternative, "related maintainer decision", "button") : ""}`;
+      : `<p class="detail-outcome">${p.state === "open" ? "This proposal is still open and excluded from the main-branch count." : "This proposal closed without a verified commit credit on the main branch."}</p>${p.alternative ? ext(p.alternative, "related maintainer decision", "button") : ""}`;
   document.querySelector("#detail-content").innerHTML =
-    `<div class="detail-top"><span>contribution record / #${p.number}</span><button class="close-detail" aria-label="close contribution record">close <span aria-hidden="true">×</span></button></div><div class="detail-body"><p class="overline">${e(p.area)} · ${displayDate(p.created)}</p><h2 id="detail-title">${e(p.title)}</h2><p class="detail-summary">${e(p.summary)}</p><div class="detail-badges"><span class="status ${p.status.replaceAll(" ", "-")}">${p.status}</span><span>original pr: ${p.state}</span><span>${p.commits.length} ${p.commits.length === 1 ? "commit" : "commits"}</span></div>${role}<div class="detail-links">${ext(p.url, "original pr")}${ext(`${p.url}/files`, "full diff")}<button class="text-link" id="copy-record" data-number="${p.number}">copy record link ${arrow}</button></div>${p.issues.length ? `<h3>related reports</h3><div class="detail-links">${p.issues.map((n) => ext(`https://github.com/NousResearch/hermes-agent/issues/${n}`, `#${n}`)).join("")}</div>` : ""}<h3>files changed</h3><ul class="file-list">${p.files.map((f) => `<li><code>${e(f.path)}</code><span>+${f.additions} / −${f.deletions}</span></li>`).join("")}</ul>${p.snippet ? `<div class="code-panel"><div class="code-heading">original pr excerpt / ${e(p.snippet.path)}</div><pre tabindex="0"><code>${diffHtml(p.snippet.text)}</code></pre><p>this is the proposal’s diff, not necessarily the final merged implementation</p></div>` : ""}<h3>commit trail</h3><ul class="commit-list">${p.commits
+    `<div class="detail-top"><span>Contribution record / #${p.number}</span><button class="close-detail" aria-label="close contribution record">Close <span aria-hidden="true">×</span></button></div><div class="detail-body"><p class="overline">${e(p.area)} · ${displayDate(p.created)}</p><h2 id="detail-title">${e(p.title[0].toUpperCase() + p.title.slice(1))}</h2><p class="detail-summary">${e(p.summary)}</p><div class="detail-badges"><span class="status ${p.status.replaceAll(" ", "-")}">${p.status}</span><span>Original PR · ${p.state}</span><span>${p.commits.length} ${p.commits.length === 1 ? "commit" : "commits"}</span></div>${role}<div class="detail-links">${ext(p.url, "Original PR")}${ext(`${p.url}/files`, "Full diff")}<button class="text-link" id="copy-record" data-number="${p.number}">Copy record link ${arrow}</button></div>${p.issues.length ? `<h3>related reports</h3><div class="detail-links">${p.issues.map((n) => ext(`https://github.com/NousResearch/hermes-agent/issues/${n}`, `#${n}`)).join("")}</div>` : ""}<h3>files changed</h3><ul class="file-list">${p.files.map((f) => `<li><code>${e(f.path)}</code><span>+${f.additions} / −${f.deletions}</span></li>`).join("")}</ul>${p.snippet ? `<div class="code-panel"><div class="code-heading">Original PR excerpt / ${e(p.snippet.path)}</div><pre tabindex="0"><code>${diffHtml(p.snippet.text)}</code></pre><p>Excerpt from the original proposal. The merged code may differ.</p></div>` : ""}<h3>commit trail</h3><ul class="commit-list">${p.commits
       .map((sha) => {
         const c = data.commits.find((x) => x.sha === sha);
         return `<li>${ext(c?.url || `https://github.com/NousResearch/hermes-agent/commit/${sha}`, `${sha.slice(0, 7)} · ${e(c?.title || "commit")}`)}</li>`;
@@ -306,8 +400,9 @@ function showDetail(number) {
             })
             .join("")}</ul>`
         : ""
-    }<h3>review and discussion</h3>${p.feedback.length ? `<ul class="feedback-list">${p.feedback.map((f) => `<li>${ext(f.url, `@${e(f.by)} · ${f.kind}`)}<span>${f.automated ? "disclosed as ai-assisted review" : "public github discussion"}</span></li>`).join("")}</ul>` : "<p>no external comments or reviews were recorded on the original pr at this snapshot.</p>"}<p class="detail-footnote">status checked ${displayDate(data.checkedAt)}. follow the github links for anything newer.</p></div>`;
+    }<h3>review and discussion</h3>${p.feedback.length ? `<ul class="feedback-list">${p.feedback.map((f) => `<li>${ext(f.url, `@${e(f.by)} · ${f.kind}`)}<span>${f.automated ? "disclosed as ai-assisted review" : "public github discussion"}</span></li>`).join("")}</ul>` : "<p>See the original pull request for discussion.</p>"}<p class="detail-footnote">Checked ${displayDate(data.checkedAt)}. See GitHub for later updates.</p></div>`;
   if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
   document.querySelector(".close-detail").focus();
 }
 function closeDetail() {
@@ -322,7 +417,7 @@ function wireEvents() {
       renderFeature();
     }
     if (b.dataset.tab) {
-      changeTab(b.dataset.tab);
+      changeTab(b.dataset.tab, b.dataset.tab === "commits" ? "landed" : "all");
     }
     if (b.dataset.jump) {
       changeTab(b.dataset.jump, b.dataset.filter || "all");
@@ -336,10 +431,12 @@ function wireEvents() {
     if (b.id === "next-page") {
       state.page++;
       renderArchive();
+      $("#archive-panel").scrollIntoView({ block: "start" });
     }
     if (b.id === "prev-page") {
       state.page--;
       renderArchive();
+      $("#archive-panel").scrollIntoView({ block: "start" });
     }
     if (b.id === "clear-filters") {
       state.query = "";
@@ -354,7 +451,7 @@ function wireEvents() {
         await navigator.clipboard.writeText(
           `${location.origin}${import.meta.env.BASE_URL}#pr-${b.dataset.number}`,
         );
-        showToast("record link copied");
+        showToast("Record link copied");
       } catch {
         showToast("copy the link from your address bar");
       }
@@ -423,21 +520,6 @@ function wireEvents() {
   window.addEventListener("hashchange", openHash);
   reduced.addEventListener("change", (event) => {
     if (event.matches) setMotion(false);
-  });
-  document.querySelectorAll(".map-thread").forEach((g) => {
-    const p = descriptionsFor(+g.dataset.mapThread);
-    const update = () => {
-      document.querySelector("#map-caption").textContent =
-        `#${p.number} / ${p.title}`;
-    };
-    g.addEventListener("pointerenter", update);
-    g.addEventListener("focusin", update);
-    g.addEventListener(
-      "pointerleave",
-      () =>
-        (document.querySelector("#map-caption").textContent =
-          "each point opens a real contribution"),
-    );
   });
 }
 init().catch((error) => {

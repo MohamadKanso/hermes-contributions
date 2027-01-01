@@ -10,7 +10,7 @@ assert.equal(
 );
 assert.equal(d.mentions.length, d.metrics.mentions);
 assert.equal(d.issues.length, d.metrics.issues);
-assert.equal(d.cofounderTrail.length, 21);
+assert.equal(d.cofounderTrail.length, 23);
 assert.equal(new Set(d.prs.map((x) => x.number)).size, d.prs.length);
 assert.equal(new Set(d.commits.map((x) => x.sha)).size, d.commits.length);
 assert.equal(

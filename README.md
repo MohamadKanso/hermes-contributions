@@ -1,60 +1,23 @@
-# hermes contributions
+# Hermes Agent contributions
 
-my open-source work on hermes agent, with the code and the credit behind it.
+[Explore the contribution archive](https://mohamadkanso.github.io/hermes-contributions/) · [Mohamad Kanso’s portfolio](https://mohamadkanso.github.io/)
 
-[open the site](https://mohamadkanso.github.io/hermes-contributions/)
+![37 credited commits on main](public/social.png)
 
-![site preview](public/social.png)
+## The record
 
-## the record
+Verified on 1 January 2027 against the main branch of [Nous Research’s Hermes Agent](https://github.com/NousResearch/hermes-agent).
 
-snapshot checked on 17 october 2026, covering 13 september – 17 october 2026
+- **37 commits** with 23 author credits and 14 co-author credits.
+- **29 original proposals** contributed to merged work. Maintainers merged [one](https://github.com/NousResearch/hermes-agent/pull/119085) directly and integrated the others separately.
+- **100 pull requests** submitted, including five open, 94 closed without direct merge and one merged directly.
 
-- 27 distinct contributions connected to merged upstream prs
-- 21 authored and 13 co-authored commits on main
-- 95 original pull requests: 53 open, 41 closed, 1 merged directly (#119085)
-- accepted work was integrated into merged upstream prs with authorship or co-author credit preserved
-- 206 distinct commit objects inspected, including 172 in the original pr histories
-- 104 related issues, none claimed as authored by me
-- 81 explicit mention records by other accounts, 51 by teknium. these include coordination and criticism, not just praise
+The site links six case studies to the original submissions, code excerpts and merged changes. Each point in the diagram opens a proposal. The archive keeps the October issue and mention collections as dated background. See [how the count works](docs/audit.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-the six case studies explain the problem, what changed, and my exact part in the result. the archive includes every original pr in the audit, all reachable commit records, the related issues and the mention sources.
+## Development
 
-this is an independent contributor portfolio, not an official nous research website. a co-author credit is not a claim that i wrote the whole merged change. see [the audit notes](docs/audit.md).
+Use Node 24 and install dependencies with `npm ci`. Run `npm run dev` locally, `npm test` for snapshot and filter tests and `npm run build` for the Pages bundle. GitHub Pages deploys `dist` from main.
 
-## run it
+## Refreshing the record
 
-requires node 20.19+ or a supported newer release. tested with node 24.
-
-```sh
-npm ci
-npm run dev
-npm test
-npm run build
-```
-
-the site is plain html, css and javascript bundled with vite. all fonts and evidence data are local. there are no analytics, cookies, trackers, live github tokens or server dependencies in the published site.
-
-## refresh the evidence
-
-the public page is intentionally a dated snapshot. no scheduled updates silently change the attribution.
-
-with the github cli authenticated:
-
-```sh
-node scripts/audit.mjs --refresh
-node scripts/expand-audit.mjs
-node scripts/expand-issues.mjs
-```
-
-then review `scripts/curation.mjs` against the fresh source. update the accepted integration map, summaries and quotes explicitly. `node scripts/build-data.mjs` refuses an unknown contribution or an unverified quote. run the tests and build, update the audit date and social image, then commit the reviewed result.
-
-`.audit/` contains the raw local responses and is not published. `public/data/contributions.json` is the stripped-down public record. it excludes commit emails, local paths, credentials and raw comment bodies.
-
-github pages deploys from the `main` branch through the included workflow.
-
-## design
-
-inspired by the blue, fine texture and condensed type of [hermes](https://hermes-agent.nousresearch.com/), and the quieter editorial layout of [nous research](https://nousresearch.com/). the code, layout and interactive contribution drawing are original. the image-generated layout study is not shipped and none of its placeholder text is used.
-
-fonts are barlow condensed and ibm plex mono, under the sil open font license. code excerpts retain the hermes mit license. see [reuse notes](THIRD_PARTY_NOTICES.md).
+Keep the raw audit local. The collection scripts are `scripts/audit.mjs`, `scripts/expand-audit.mjs` and `scripts/expand-issues.mjs`. Confirm merged integration IDs and attributions in `scripts/curation.mjs` before exporting with `scripts/build-data.mjs`. Check the public JSON, computed counts, dated notes, diagram markers, tests, link preview and portfolio together before publishing.

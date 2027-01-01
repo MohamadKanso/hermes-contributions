@@ -12,6 +12,13 @@ export function filterRecords(data, tab, query = "", status = "all") {
   return items.filter((item) => {
     const text = [
       item.number,
+      ...(item.prs || []),
+      ...(item.mergedThrough || []),
+      ...(tab === "commits"
+        ? data.integrations
+            .filter((i) => i.commits.includes(item.sha))
+            .flatMap((i) => [i.original, i.title, i.via])
+        : []),
       item.sha,
       item.title,
       item.githubTitle,
@@ -33,6 +40,12 @@ export function filterRecords(data, tab, query = "", status = "all") {
         : status === "closed"
           ? item.state === "closed" && item.status !== "landed"
           : item.status === status;
+    if (tab === "commits" && (status === "author" || status === "coauthor"))
+      return (
+        item.onMain &&
+        item.role ===
+          (status === "author" ? "author on main" : "co-author on main")
+      );
     if (tab === "commits")
       return status === "landed" ? item.onMain : !item.onMain;
     if (tab === "issues") return item.state === status;
@@ -40,14 +53,12 @@ export function filterRecords(data, tab, query = "", status = "all") {
   });
 }
 export const displayDate = (iso) =>
-  new Date(iso)
-    .toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    })
-    .toLowerCase();
+  new Date(iso).toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 export function diffHtml(text) {
   return text
     .split("\n")

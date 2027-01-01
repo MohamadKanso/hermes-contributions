@@ -18,19 +18,22 @@ test("every original pr has a plain-language summary and a real source", () => {
   }
 });
 test("landed is contribution-level, not original pr merge state", () => {
-  assert.equal(filterRecords(d, "prs", "", "landed").length, 27);
+  assert.equal(filterRecords(d, "prs", "", "landed").length, 29);
   assert.deepEqual(
     d.prs.filter((p) => p.mergedAt).map((p) => p.number),
     [119085],
   );
+  assert.equal(filterRecords(d, "prs", "", "open").length, d.metrics.openPRs);
   assert.ok(
-    filterRecords(d, "prs", "", "open").some((p) => p.status === "landed"),
+    d.prs
+      .filter((p) => p.landed && !p.mergedAt)
+      .every((p) => p.landed.via !== p.number),
   );
 });
-test("all 34 credited main commits are searchable", () => {
-  assert.equal(filterRecords(d, "commits", "", "landed").length, 34);
-  assert.equal(d.metrics.authoredMain, 21);
-  assert.equal(d.metrics.coauthoredMain, 13);
+test("all 37 credited main commits are searchable", () => {
+  assert.equal(filterRecords(d, "commits", "", "landed").length, 37);
+  assert.equal(d.metrics.authoredMain, 23);
+  assert.equal(d.metrics.coauthoredMain, 14);
   for (const c of d.commits.filter((c) => c.onMain))
     assert.equal(filterRecords(d, "commits", c.sha).length, 1);
 });
@@ -62,7 +65,7 @@ test("every featured source sha is on main", () => {
     assert.ok(d.commits.find((c) => c.onMain && c.sha === f.sha));
 });
 test("every co-founder trail row has a verified source and commit link", () => {
-  assert.equal(d.cofounderTrail.length, 21);
+  assert.equal(d.cofounderTrail.length, 23);
   for (const item of d.cofounderTrail) {
     assert.match(
       item.sourceUrl,
@@ -88,4 +91,28 @@ test("every co-founder trail row has a verified source and commit link", () => {
 test("related pr references resolve inside the archive", () => {
   for (const c of d.commits)
     for (const n of c.prs) assert.ok(d.prs.find((p) => p.number === n));
+});
+
+test("each credited main commit maps to a published proposal and vice versa", () => {
+  const credited = d.commits.filter((c) => c.onMain);
+  const shas = new Set(d.integrations.flatMap((i) => i.commits));
+  assert.deepEqual(shas, new Set(credited.map((c) => c.sha)));
+  assert.equal(
+    credited.filter((c) => c.role === "author on main").length,
+    d.metrics.authoredMain,
+  );
+  assert.equal(
+    credited.filter((c) => c.role === "co-author on main").length,
+    d.metrics.coauthoredMain,
+  );
+  assert.equal(filterRecords(d, "prs", "134907")[0].landed.commits.length, 2);
+  assert.equal(filterRecords(d, "prs", "135141")[0].landed.via, 142299);
+  assert.equal(d.prs.length, 100);
+});
+
+test("credit filters separate commit authors from co-authors", () => {
+  assert.equal(filterRecords(d, "commits", "", "author").length, 23);
+  assert.equal(filterRecords(d, "commits", "", "coauthor").length, 14);
+  assert.equal(filterRecords(d, "commits", "#134907", "landed").length, 2);
+  assert.equal(filterRecords(d, "commits", "142299", "coauthor").length, 1);
 });
