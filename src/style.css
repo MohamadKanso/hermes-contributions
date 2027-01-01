@@ -1,5 +1,7 @@
 :root {
   color-scheme: dark;
+  --header: 74px;
+  scroll-padding-top: var(--header);
   --line: #282828;
   --mute: #aaa;
   --panel: #141414;
@@ -27,6 +29,10 @@ pre {
   margin: 0;
 }
 body {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
   letter-spacing: -0.027em;
   line-height: 1.5;
 }
@@ -71,7 +77,11 @@ button:hover:not(:disabled) {
 }
 .frame {
   width: min(1232px, 100% - 2 * var(--side));
-  margin: auto;
+  margin-inline: auto;
+}
+#main {
+  flex: 1;
+  outline: none;
 }
 .frame > * {
   min-width: 0;
@@ -103,7 +113,7 @@ button svg,
   overflow: hidden;
 }
 .skip-link:focus {
-  position: absolute;
+  position: fixed;
   top: 10px;
   left: 14px;
   background: white;
@@ -139,7 +149,11 @@ footer,
   gap: 16px;
 }
 header {
-  min-height: 74px;
+  position: sticky;
+  top: 0;
+  background: #000;
+  z-index: 5;
+  min-height: var(--header);
   border-bottom: 1px solid var(--line);
   gap: 48px;
   font-size: 14px;
@@ -154,8 +168,37 @@ header {
   display: block;
 }
 nav {
-  gap: 34px;
+  gap: clamp(24px, 2.25vw, 34px);
+  align-self: stretch;
   color: #bcbcbc;
+}
+nav a {
+  position: relative;
+  align-self: stretch;
+}
+nav a[aria-current] {
+  color: white;
+}
+nav a[aria-current]::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: currentColor;
+}
+nav a:focus-visible {
+  outline-offset: -1px;
+}
+.back {
+  margin: clamp(12px, 2.2vw, 32px) 0 clamp(12px, 1.45vw, 22px);
+  color: var(--mute);
+}
+.back svg {
+  width: 16px;
+  height: 16px;
+  margin-left: -4px;
 }
 nav a,
 .portfolio,
@@ -352,11 +395,15 @@ footer,
   line-height: 1.2;
   color: #bcbcbc;
 }
-.key button {
+.key :is(button, a) {
   display: inline-flex;
   align-items: center;
   gap: 9px;
   min-height: 44px;
+}
+.key a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .key i {
   width: 9px;
@@ -395,8 +442,16 @@ footer,
   flex-wrap: wrap;
   gap: 14px;
 }
-.block {
-  margin-top: clamp(82px, 8vw, 130px);
+.section-top h1 {
+  font-size: clamp(38px, 3.55vw, 51px);
+  margin: 0;
+}
+.section-top .text-link {
+  color: #c5c5c5;
+  white-space: nowrap;
+}
+.section-top .overline {
+  white-space: nowrap;
 }
 h2 {
   font-size: clamp(28px, 2.5vw, 35px);
@@ -411,13 +466,13 @@ h3 {
 .pagination {
   justify-content: space-between;
 }
-.section-top,
-#method > h2 {
-  margin-bottom: 20px;
+.section-top {
+  align-items: baseline;
+  margin-bottom: clamp(22px, 2vw, 32px);
 }
 .work-grid {
   display: grid;
-  grid-template-columns: 29% 1fr;
+  grid-template-columns: 29% minmax(0, 1fr);
   background: #0b0b0b;
 }
 .topics {
@@ -443,8 +498,7 @@ h3 {
 .archive-tabs button:hover {
   background: #222;
 }
-.topics button[aria-selected="true"],
-.archive-tabs button[aria-selected="true"] {
+button[role="tab"][aria-selected="true"]:enabled {
   background: #f7f7f7;
   color: black;
 }
@@ -466,7 +520,8 @@ h3 {
   border-left: 1px solid #444;
   line-height: 1.05;
 }
-#feature-panel h3 {
+#feature-panel h2 {
+  font-size: clamp(23px, 2vw, 29px);
   margin: 22px 0 7px;
 }
 #feature-panel p,
@@ -601,7 +656,18 @@ input::placeholder {
   color: #aaa;
 }
 select {
-  padding-right: 12px;
+  appearance: none;
+  height: 46px;
+  padding-right: 42px;
+  background: #0b0b0b
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' width='16' height='16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23ddd' stroke-width='1.3'/%3E%3C/svg%3E")
+    no-repeat right 14px center;
+}
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+    background-image: none;
+  }
 }
 .archive-explainer {
   margin-bottom: 20px;
@@ -652,6 +718,7 @@ td .row-title {
   line-height: 1.44;
   font-size: 16px;
   padding: 2px 0;
+  text-wrap: pretty;
 }
 .row-title svg {
   margin-left: 5px;
@@ -752,13 +819,24 @@ th::first-letter,
   gap: 22px;
   flex-shrink: 0;
 }
-.method h3 {
+.method p {
+  flex: 1;
+}
+.method .text-link {
+  margin-top: 24px;
+  text-decoration: none;
+  color: white;
+}
+.method .text-link:hover {
+  text-decoration: underline;
+}
+.method h2 {
   font-size: 21px;
 }
 footer {
   border-top: 1px solid var(--line);
-  margin-top: 100px;
-  padding: 28px 0;
+  margin-top: clamp(60px, 6vw, 104px);
+  padding: 21px 0;
 }
 footer a:last-child {
   margin-left: auto;
@@ -896,13 +974,14 @@ dialog::backdrop {
 }
 @media (max-width: 760px) {
   :root {
+    --header: 97px;
     --side: clamp(16px, 4.6vw, 24px);
   }
   header {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 0;
-    min-height: 96px;
+    min-height: var(--header);
     font-size: 14px;
     padding-top: 6px;
   }
@@ -1006,10 +1085,36 @@ dialog::backdrop {
     gap: 8px;
     padding: 0 12px;
   }
-  .section-top {
-    gap: 8px;
-    align-items: baseline;
+  .back {
+    margin: 10px 0 9px;
+    min-height: 44px;
   }
+  .section-top {
+    gap: 10px;
+    margin-bottom: 18px;
+    align-items: center;
+  }
+  .section-top h1 {
+    font-size: clamp(32px, 9.1vw, 42px);
+  }
+  #work .section-top h1 {
+    font-size: clamp(26px, 7.65vw, 38px);
+  }
+  #method .section-top {
+    display: block;
+  }
+  #method .overline {
+    display: block;
+    margin-top: 9px;
+    font-size: 13px;
+  }
+  #method .section-top h1 {
+    font-size: clamp(27px, 7.7vw, 38px);
+  }
+  .method .text-link {
+    margin-top: 12px;
+  }
+
   .section-top .text-link {
     font-size: 13px;
     gap: 3px;
@@ -1017,9 +1122,7 @@ dialog::backdrop {
   h2 {
     font-size: 26px;
   }
-  .block {
-    margin-top: 74px;
-  }
+
   .work-grid {
     display: block;
   }
@@ -1041,7 +1144,7 @@ dialog::backdrop {
   #method p {
     font-size: 15px;
   }
-  #feature-panel h3 {
+  #feature-panel h2 {
     margin-top: 18px;
   }
   .lineage {
@@ -1147,7 +1250,8 @@ dialog::backdrop {
     margin-top: 10px;
   }
   footer {
-    margin-top: 72px;
+    margin-top: 50px;
+    padding: 12px 0 22px;
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 10px;
@@ -1177,16 +1281,18 @@ dialog::backdrop {
   .key {
     gap: 13px;
   }
-  .key button {
+  .key :is(button, a) {
     gap: 5px;
   }
   .section-top {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 0;
+    gap: 4px;
   }
   .section-top .text-link {
-    min-height: 32px;
+    font-size: 12px;
+    gap: 1px;
+  }
+  #work .section-top h1 {
+    font-size: 25px;
   }
   .archive-tabs button {
     font-size: 12px;

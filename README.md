@@ -1,6 +1,6 @@
 # Hermes Agent contributions
 
-[Explore the contribution archive](https://mohamadkanso.github.io/hermes-contributions/) · [Mohamad Kanso’s portfolio](https://mohamadkanso.github.io/)
+[Overview](https://mohamadkanso.github.io/hermes-contributions/) · [Work](https://mohamadkanso.github.io/hermes-contributions/work/) · [Archive](https://mohamadkanso.github.io/hermes-contributions/archive/) · [Credits](https://mohamadkanso.github.io/hermes-contributions/credits/) · [Method](https://mohamadkanso.github.io/hermes-contributions/method/) · [Portfolio](https://mohamadkanso.github.io/)
 
 ![37 credited commits on main](public/social.png)
 
@@ -16,7 +16,9 @@ The site links six case studies to the original submissions, code excerpts and m
 
 ## Development
 
-Use Node 24 and install dependencies with `npm ci`. Run `npm run dev` locally, `npm test` for snapshot and filter tests and `npm run build` for the Pages bundle. GitHub Pages deploys `dist` from main.
+Use Node 24 and install dependencies with `npm ci`. Run `npm run dev` locally, `npm test` for the data and navigation tests and `npm run build` for the Pages bundle. GitHub Pages deploys `dist` from main.
+
+Vite generates a separate HTML document for each page defined in `src/pages.js`. The overview renders without downloading the full archive. The site loads the contribution index when a visitor opens the archive or a record. Old section bookmarks still work. The selected case study, archive filters, search and page number travel with the URL.
 
 ## Refreshing the record
 
